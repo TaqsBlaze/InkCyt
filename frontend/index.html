@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en" :data-theme="theme">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InkCyt</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="js/tailwind.js"></script>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <script src="js/vue3.js"></script>
+  <link rel="stylesheet" href="css/daisyui.css">
+
+  <script>
+    // We rely on DaisyUI's built-in themes, so the custom color config is no longer needed here.
+    tailwind.config = {
+      theme: {
+        extend: {
+          // Custom colors removed to allow DaisyUI themes to take full control
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .sidebar-collapsed {
+      width: 4rem;
+    }
+
+    .sidebar-expanded {
+      width: 16rem;
+    }
+
+    .transition-width {
+      transition: width 0.2s ease-in-out;
+    }
+
+    .vercel-shadow {
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); /* This might need to be themed too if kept */
+    }
+
+    /* Removed .vercel-card and .vercel-button styles as they are replaced by DaisyUI classes */
+  </style>
+</head>
+<body class="bg-base-100 text-base-content transition-colors duration-200">
+  <div id="app" class="flex h-screen">
+    <!-- Sidebar -->
+    <div 
+      :class="sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'"
+      class="bg-base-100 border-r border-base-300 flex flex-col transition-width relative">
+      
+      <!-- Logo & Toggle -->
+      <div class="p-4 border-b border-base-300 flex items-center justify-between">
+        <h1 v-show="!sidebarCollapsed" class="text-lg font-semibold">InkCyt</h1>
+        <button 
+          @click="sidebarCollapsed = !sidebarCollapsed"
+          class="p-2 hover:bg-base-200 rounded-md transition">
+          <svg v-if="!sidebarCollapsed" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
+          </svg>
+          <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="flex-1 p-3 space-y-1">
+        <button 
+          @click="currentView = 'dashboard'" 
+          :class="currentView === 'dashboard' ? 'bg-base-200 text-base-content' : 'text-base-content/70 hover:text-base-content hover:bg-base-200'"
+          class="w-full flex items-center px-3 py-2.5 rounded-md transition text-sm font-medium group"
+          :title="sidebarCollapsed ? 'Dashboard' : ''">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+          </svg>
+          <span v-show="!sidebarCollapsed" class="ml-3">Dashboard</span>
+        </button>
+
+        <button 
+          @click="currentView = 'jobs'" 
+          :class="currentView === 'jobs' ? 'bg-base-200 text-base-content' : 'text-base-content/70 hover:text-base-content hover:bg-base-200'"
+          class="w-full flex items-center px-3 py-2.5 rounded-md transition text-sm font-medium group"
+          :title="sidebarCollapsed ? 'Print Jobs' : ''">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+          </svg>
+          <span v-show="!sidebarCollapsed" class="ml-3">Print Jobs</span>
+        </button>
+
+        <button 
+          @click="currentView = 'sales'" 
+          :class="currentView === 'sales' ? 'bg-base-200 text-base-content' : 'text-base-content/70 hover:text-base-content hover:bg-base-200'"
+          class="w-full flex items-center px-3 py-2.5 rounded-md transition text-sm font-medium group"
+          :title="sidebarCollapsed ? 'Sales' : ''">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span v-show="!sidebarCollapsed" class="ml-3">Sales</span>
+        </button>
+
+        <button 
+          @click="currentView = 'expenses'" 
+          :class="currentView === 'expenses' ? 'bg-base-200 text-base-content' : 'text-base-content/70 hover:text-base-content hover:bg-base-200'"
+          class="w-full flex items-center px-3 py-2.5 rounded-md transition text-sm font-medium group"
+          :title="sidebarCollapsed ? 'Expenses' : ''">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+          </svg>
+          <span v-show="!sidebarCollapsed" class="ml-3">Expenses</span>
+        </button>
+
+        <button 
+          @click="currentView = 'reports'" 
+          :class="currentView === 'reports' ? 'bg-base-200 text-base-content' : 'text-base-content/70 hover:text-base-content hover:bg-base-200'"
+          class="w-full flex items-center px-3 py-2.5 rounded-md transition text-sm font-medium group"
+          :title="sidebarCollapsed ? 'Reports' : ''">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+          </svg>
+          <span v-show="!sidebarCollapsed" class="ml-3">Reports</span>
+        </button>
+
+        <!-- ADDED: Settings Button -->
+        <button 
+          @click="currentView = 'settings'" 
+          :class="currentView === 'settings' ? 'bg-base-200 text-base-content' : 'text-base-content/70 hover:text-base-content hover:bg-base-200'"
+          class="w-full flex items-center px-3 py-2.5 rounded-md transition text-sm font-medium group"
+          :title="sidebarCollapsed ? 'Settings' : ''">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span v-show="!sidebarCollapsed" class="ml-3">Settings</span>
+        </button>
+      </nav>
+
+      <!-- About System Button -->
+      <div class="p-3">
+        <button 
+          @click="currentView = 'about'" 
+          :class="currentView === 'about' ? 'bg-base-200 text-base-content' : 'text-base-content/70 hover:text-base-content hover:bg-base-200'"
+          class="w-full flex items-center px-3 py-2.5 rounded-md transition text-sm font-medium group"
+          :title="sidebarCollapsed ? 'About System' : ''">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span v-show="!sidebarCollapsed" class="ml-3">About System</span>
+        </button>
+      </div>
+
+      <!-- Theme Toggle -->
+      <div class="p-3 border-t border-base-300">
+        <button 
+          @click="toggleTheme"
+          class="w-full flex items-center px-3 py-2.5 rounded-md transition text-base-content/70 hover:text-base-content hover:bg-base-200"
+          :title="sidebarCollapsed ? (theme === 'dark' ? 'Light Mode' : 'Dark Mode') : ''">
+          
+          <!-- Sun Icon (Light Mode) -->
+          <svg v-if="theme === 'dark'" class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+          </svg>
+          <!-- Moon Icon (Dark Mode) -->
+          <svg v-else class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          </svg>
+          <span v-show="!sidebarCollapsed" class="ml-3 text-sm font-medium">
+            {{ theme === 'dark' ? 'Light Mode' : 'Dark Mode' }}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="flex-1 overflow-auto bg-base-100">
+      <!-- Dashboard View -->
+      <div v-if="currentView === 'dashboard'" class="p-8 max-w-7xl mx-auto">
+        <div class="mb-8">
+          <h2 class="text-3xl font-bold mb-2">Dashboard</h2>
+          <p class="text-base-content/70 text-sm">Overview of your printing business</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
+          <div class="bg-base-200 rounded-lg p-6">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-base-content/70 text-sm font-medium">Jobs Today</span>
+              <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+              </svg>
+            </div>
+            <div class="text-3xl font-bold text-cyan">{{ dashboardStats.jobsToday }}</div>
+          </div>
+
+          <div class="bg-base-200 rounded-lg p-6">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-base-content/70 text-sm font-medium">Total Sales</span>
+              <svg class="w-5 h-5 text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+              </svg>
+            </div>
+            <div class="text-3xl font-bold text-gray-500">${{ dashboardStats.totalSales.toFixed(2) }}</div>
+          </div>
+
+          <div class="bg-base-200 rounded-lg p-6">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-base-content/70 text-sm font-medium">Total Expenses</span>
+              <svg class="w-5 h-5 text-error" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/>
+              </svg>
+            </div>
+            <div class="text-3xl font-bold text-red-500">${{ dashboardStats.totalExpenses.toFixed(2) }}</div>
+          </div>
+
+          <div class="bg-base-200 rounded-lg p-6">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-base-content/70 text-sm font-medium">Net Profit</span>
+              <svg class="w-5 h-5" :class="dashboardStats.netProfit >= 0 ? 'text-secondary' : 'text-error'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+            <div class="text-3xl font-bold" :class="dashboardStats.netProfit >= 0 ? 'text-success' : 'text-red-500'">
+              ${{ dashboardStats.netProfit.toFixed(2) }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Print Jobs View (Now for Monitored Jobs) -->
+      <div v-if="currentView === 'jobs'" class="p-8 max-w-7xl mx-auto">
+        <div class="flex justify-between items-center mb-6">
+          <div>
+            <h2 class="text-3xl font-bold mb-2">Monitored Print Jobs</h2>
+            <p class="text-base-content/70 text-sm">Live log of print jobs detected on this machine.</p>
+          </div>
+          <!-- No 'Add' button here, this is a log -->
+        </div>
+
+        <div class="bg-base-200 rounded-lg overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full table-zebra">
+              <thead class="border-b border-base-300 bg-base-300">
+                <tr>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Printer</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Document</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Status</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Pages</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Quality</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Paper Size</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Duration (s)</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">User</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Submitted</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-base-300">
+                <tr v-if="monitoredJobs.length === 0">
+                  <td colspan="9" class="px-6 py-4 text-sm text-center text-base-content/70">Waiting for print jobs...</td>
+                </tr>
+                <!-- V-FOR LOOP TO DISPLAY MONITORED JOBS -->
+                <tr v-for="job in monitoredJobs" :key="job.id" class="hover:bg-base-300 transition">
+                  <td class="px-6 py-4 text-sm whitespace-nowrap">{{ job.printerName }}</td>
+                  <td class="px-6 py-4 text-sm whitespace-nowrap overflow-hidden text-ellipsis max-w-xs" :title="job.documentName">{{ job.documentName }}</td>
+                  <td class="px-6 py-4 text-sm">
+                    <span :class="getStatusColor(job.status)" class="px-2 py-1 rounded text-xs font-medium whitespace-nowrap">
+                      {{ job.status }}
+                    </span>
+                  </td>
+                  <td class="px-6 py-4 text-sm">{{ job.pages }}</td>
+                  <td class="px-6 py-4 text-sm whitespace-nowrap">{{ job.quality }}</td>
+                  <td class="px-6 py-4 text-sm whitespace-nowrap">{{ job.paperSize }}</td>
+                  <td class="px-6 py-4 text-sm">{{ job.duration ? job.duration.toFixed(2) : '-' }}</td>
+                  <td class="px-6 py-4 text-sm whitespace-nowrap">{{ job.user }}</td>
+                  <td class="px-6 py-4 text-sm text-base-content/70 whitespace-nowrap">{{ new Date(job.submittedTime).toLocaleString() }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sales View (Now shows Print Jobs) -->
+      <div v-if="currentView === 'sales'" class="p-8 max-w-7xl mx-auto">
+        <div class="flex justify-between items-center mb-6">
+          <div>
+            <h2 class="text-3xl font-bold mb-2">Print Jobs</h2>
+            <p class="text-base-content/70 text-sm">Manage your printing jobs</p>
+          </div>
+          <button 
+            @click="showJobModal = true; editingJob = null" 
+            class="btn btn-neutral btn-sm flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+            </svg>
+            Add Job
+          </button>
+        </div>
+
+        <div class="bg-base-200 rounded-lg overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full">
+              <thead class="border-b border-base-300">
+                <tr>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Client</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Job Type</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Quantity</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Cost</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Date</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Status</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-base-300">
+                <tr v-for="job in jobs" :key="job.id" class="hover:bg-base-300 transition">
+                  <td class="px-6 py-4 text-sm">{{ job.clientName }}</td>
+                  <td class="px-6 py-4 text-sm text-base-content/70">{{ job.jobType }}</td>
+                  <td class="px-6 py-4 text-sm text-base-content/70">{{ job.quantity }}</td>
+                  <td class="px-6 py-4 text-sm font-medium">${{ parseFloat(job.cost).toFixed(2) }}</td>
+                  <td class="px-6 py-4 text-sm text-base-content/70">{{ job.date }}</td>
+                  <td class="px-6 py-4 text-sm">
+                    <span :class="getStatusColor(job.status)" class="px-2 py-1 rounded text-xs font-medium">
+                      {{ job.status }}
+                    </span>
+                  </td>
+                  <td class="px-6 py-4 text-sm">
+                    <button @click="editJob(job)" class="text-primary hover:text-primary/70 mr-3 transition">Edit</button>
+                    <button @click="deleteJob(job.id)" class="text-error hover:text-error/70 transition">Delete</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Expenses View -->
+      <div v-if="currentView === 'expenses'" class="p-8 max-w-7xl mx-auto">
+        <div class="flex justify-between items-center mb-6">
+          <div>
+            <h2 class="text-3xl font-bold mb-2">Expenses</h2>
+            <p class="text-base-content/70 text-sm">Monitor your spending</p>
+          </div>
+          <button 
+            @click="showExpenseModal = true" 
+            class="btn btn-neutral btn-sm flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+            </svg>
+            Add Expense
+          </button>
+        </div>
+
+        <div class="bg-base-200 rounded-lg overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full">
+              <thead class="border-b border-base-300">
+                <tr>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Date</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Category</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Amount</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Notes</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-base-content/70 uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-base-300">
+                <tr v-for="expense in expenses" :key="expense.id" class="hover:bg-base-300 transition">
+                  <td class="px-6 py-4 text-sm text-base-content/70">{{ expense.date }}</td>
+                  <td class="px-6 py-4 text-sm">{{ expense.category }}</td>
+                  <td class="px-6 py-4 text-sm font-medium text-error">${{ parseFloat(expense.amount).toFixed(2) }}</td>
+                  <td class="px-6 py-4 text-sm text-base-content/70">{{ expense.notes || '-' }}</td>
+                  <td class="px-6 py-4 text-sm">
+                    <button @click="deleteExpense(expense.id)" class="text-error hover:text-error/70 transition">Delete</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reports View -->
+      <div v-if="currentView === 'reports'" class="p-8 max-w-7xl mx-auto">
+        <div class="mb-6">
+          <h2 class="text-3xl font-bold mb-2">Reports</h2>
+          <p class="text-base-content/70 text-sm">Generate business insights</p>
+        </div>
+        
+        <div class="bg-base-200 rounded-lg p-6 mb-6">
+          <h3 class="text-lg font-semibold mb-4">Generate Report</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-base-content/70 mb-2">Start Date</label>
+              <input 
+                v-model="reportStart" 
+                type="date" 
+                class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-base-content/70 mb-2">End Date</label>
+              <input 
+                v-model="reportEnd" 
+                type="date" 
+                class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+            </div>
+            <div class="flex items-end">
+              <button 
+                @click="generateReport" 
+                class="btn btn-neutral w-full">
+                Generate
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="reportData" class="bg-base-200 rounded-lg p-6">
+          <h3 class="text-lg font-semibold mb-6">Report Summary</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="border-l-2 border-primary pl-4">
+              <div class="text-base-content/70 text-sm mb-1">Total Jobs</div>
+              <div class="text-2xl font-bold">{{ reportData.totalJobs }}</div>
+            </div>
+            <div class="border-l-2 border-secondary pl-4">
+              <div class="text-base-content/70 text-sm mb-1">Total Sales</div>
+              <div class="text-2xl font-bold text-gray-500">${{ reportData.totalSales.toFixed(2) }}</div>
+            </div>
+            <div class="border-l-2 border-error pl-4">
+              <div class="text-base-content/70 text-sm mb-1">Total Expenses</div>
+              <div class="text-2xl font-bold text-gray-800">${{ reportData.totalExpenses.toFixed(2) }}</div>
+            </div>
+            <div class="border-l-2 border-accent pl-4">
+              <div class="text-base-content/70 text-sm mb-1">Net Profit</div>
+              <div class="text-2xl font-bold" :class="reportData.netProfit >= 0 ? 'text-success' : 'text-error'">
+                ${{ reportData.netProfit.toFixed(2) }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- About View -->
+      <div v-if="currentView === 'about'" class="p-8 max-w-7xl mx-auto">
+        <div class="mb-6">
+          <h2 class="text-3xl font-bold mb-2">About InkCyt</h2>
+          <p class="text-base-content/70 text-sm">Software and developer information</p>
+        </div>
+        
+        <div class="bg-base-200 rounded-lg p-6 space-y-6">
+          <div>
+            <h3 class="text-xl font-semibold mb-3">About the Software</h3>
+            <p class="text-base-content/90 mb-2">
+              <strong>InkCyt</strong> is a desktop application designed to help small print businesses
+              manage their workflow, track jobs, and monitor finances. 
+            </p>
+            <p class="text-base-content/70 text-sm">
+              This application is built using modern web technologies:
+            </p>
+            <ul class="list-disc list-inside text-base-content/70 text-sm pl-4 mt-2 space-y-1">
+              <li><strong>Electron:</strong> For creating the cross-platform desktop application.</li>
+              <li><strong>Vue.js 3:</strong> For a reactive and modern user interface.</li>
+              <li><strong>Tailwind CSS & DaisyUI:</strong> For rapid, utility-first styling and pre-built components.</li>
+              <li><strong>SQLite:</strong> For robust, local database storage.</li>
+            </ul>
+          </div>
+
+          <div class="border-t border-base-300"></div>
+
+          <div>
+            <h3 class="text-xl font-semibold mb-3">About the Developer</h3>
+            <p class="text-base-content/90">
+              <b>OpenProject</b> is a software development company with professional software developers dedicated to
+              creating high quality, user friendly, and efficient tools.
+            </p>
+            <p class="text-base-content/70 text-sm mt-2">
+              For support, feature requests, or contributions, please refer to the project's
+              documentation or contact the developer through the official channels.
+            </p>
+          </div>
+
+          <div>
+            <p class="text-xs text-base-content/50 text-center pt-4">
+              InkCyt Version 1.0.0 (Demo)
+            </p>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ADDED: Settings View -->
+      <div v-if="currentView === 'settings'" class="p-8 max-w-7xl mx-auto">
+        <div class="mb-6">
+          <h2 class="text-3xl font-bold mb-2">Cost Settings</h2>
+          <p class="text-base-content/70 text-sm">Configure default costs for print job calculations.</p>
+        </div>
+        
+        <div class="bg-base-200 rounded-lg p-6 space-y-6">
+          
+          <!-- Base Cost -->
+          <div>
+            <h3 class="text-lg font-semibold mb-3">Base Costs</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-base-content/70 mb-2">Cost Per Page ($)</label>
+                <input 
+                  v-model.number="costSettings.perPage" 
+                  type="number"  min="0"
+                  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-base-300"></div>
+
+          <!-- Quality Costs -->
+          <div>
+            <h3 class="text-lg font-semibold mb-3">Additional Cost by Quality</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-base-content/70 mb-2">Draft ($)</label>
+                <input 
+                  v-model.number="costSettings.quality.draft" 
+                  type="number"  min="0"
+                  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-base-content/70 mb-2">Normal ($)</label>
+                <input 
+                  v-model.number="costSettings.quality.normal" 
+                  type="number" min="0"
+                  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-base-content/70 mb-2">Best ($)</label>
+                <input 
+                  v-model.number="costSettings.quality.best" 
+                  type="number"  min="0"
+                  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-base-300"></div>
+
+          <!-- Paper Costs -->
+          <div>
+            <h3 class="text-lg font-semibold mb-3">Additional Cost by Paper Type</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-base-content/70 mb-2">Plain ($)</label>
+                <input 
+                  v-model.number="costSettings.paper.plain" 
+                  type="number"  min="0"
+                  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-base-content/70 mb-2">Glossy ($)</label>
+                <input 
+                  v-model.number="costSettings.paper.glossy" 
+                  type="number"  min="0"
+                  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-base-content/70 mb-2">Cardstock ($)</label>
+                <input 
+                  v-model.number="costSettings.paper.cardstock" 
+                  type="number"  min="0"
+                  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-base-300"></div>
+
+          <!-- Print Type Costs -->
+          <div>
+            <h3 class="text-lg font-semibold mb-3">Additional Cost by Print Type</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-base-content/70 mb-2">Grayscale ($)</label>
+                <input 
+                  v-model.number="costSettings.printType.grayscale" 
+                  type="number"  min="0"
+                  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-base-content/70 mb-2">Color ($)</label>
+                <input 
+                  v-model.number="costSettings.printType.color" 
+                  type="number"  min="0"
+                  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-base-300"></div>
+
+          <!-- Save Button -->
+          <div class="flex justify-end pt-4">
+            <button 
+              @click="saveSettings" 
+              class="btn btn-neutral w-full md:w-auto"
+              :class="{ 'btn-success': settingsSaved }">
+              <svg v-if="settingsSaved" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+              </svg>
+              {{ settingsSaved ? 'Saved!' : 'Save Settings' }}
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Modals -->
+    <!-- Job Modal -->
+    <div v-if="showJobModal" class="fixed inset-0 bg-base-100/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div class="bg-base-200 rounded-lg p-6 max-w-md w-full shadow-xl">
+        <h3 class="text-xl font-bold mb-6">{{ editingJob ? 'Edit' : 'Add' }} Print Job</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Client Name</label>
+            <input v-model="jobForm.clientName" type="text" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Job Type</label>
+            <input v-model="jobForm.jobType" type="text" placeholder="e.g., Business Cards" 
+                   class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Quantity</label>
+            <input v-model="jobForm.quantity" type="number" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Cost ($)</label>
+            <input v-model="jobForm.cost" type="number"  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Date</label>
+            <input v-model="jobForm.date" type="date" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Status</label>
+            <select v-model="jobForm.status" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+              <option>Pending</option>
+              <option>In Progress</option>
+              <option>Completed</option>
+              <option>Cancelled</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex gap-3 mt-6">
+          <button @click="saveJob" 
+                  class="btn btn-neutral flex-1">
+            Save
+          </button>
+          <button @click="showJobModal = false" 
+                  class="btn btn-ghost flex-1">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sale Modal -->
+    <div v-if="showSaleModal" class="fixed inset-0 bg-base-100/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div class="bg-base-200 rounded-lg p-6 max-w-md w-full shadow-xl">
+        <h3 class="text-xl font-bold mb-6">Add Sale</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Date</label>
+            <input v-model="saleForm.date" type="date" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Amount ($)</label>
+            <input v-model="saleForm.amount" type="number"  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Notes (Optional)</label>
+            <textarea v-model="saleForm.notes" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition" rows="3"></textarea>
+          </div>
+        </div>
+        <div class="flex gap-3 mt-6">
+          <button @click="saveSale" 
+                  class="btn btn-neutral flex-1">
+            Save
+          </button>
+          <button @click="showSaleModal = false" 
+                  class="btn btn-ghost flex-1">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Expense Modal -->
+    <div v-if="showExpenseModal" class="fixed inset-0 bg-base-100/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div class="bg-base-200 rounded-lg p-6 max-w-md w-full shadow-xl">
+        <h3 class="text-xl font-bold mb-6">Add Expense</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Date</label>
+            <input v-model="expenseForm.date" type="date" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Category</label>
+            <select v-model="expenseForm.category" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+              <option>Materials</option>
+              <option>Equipment</option>
+              <option>Utilities</option>
+              <option>Rent</option>
+              <option>Salaries</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Amount ($)</label>
+            <input v-model="expenseForm.amount" type="number"  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-base-content/70 mb-2">Notes (Optional)</label>
+            <textarea v-model="expenseForm.notes" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition" rows="3"></textarea>
+          </div>
+        </div>
+        <div class="flex gap-3 mt-6">
+          <button @click="saveExpense" 
+                  class="btn btn-neutral flex-1">
+            Save
+          </button>
+          <button @click="showExpenseModal = false" 
+                  class="btn btn-ghost flex-1">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

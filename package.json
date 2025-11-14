@@ -1,0 +1,46 @@
+{
+  "name": "inkcyt",
+  "version": "1.0.0",
+  "description": "Printing Business management system",
+  "main": "main.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dist": "electron-builder"
+  },
+  "author": "Tanaka Chinengundu",
+  "license": "ISC",
+  "dependencies": {
+    "node-printer": "^1.0.4"
+  },
+  "devDependencies": {
+    "electron-builder": "^26.0.12",
+    "electron": "^37.0.0"
+  },
+  "build": {
+    "appId": "com.inkcyt.app",
+    "files": [
+      "**/*"
+    ],
+    "directories": {
+      "buildResources": "assets",
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    }
+  },
+  "keywords": [],
+  "repository": {},
+  "bugs": {},
+  "homepage": "",
+  "private": true,
+  "dependenciesMeta": {
+    "node-printer": {
+      "built": true
+    }
+  },
+  "optionalDependencies": {
+    "node-printer": "^1.0.4"
+  }
+}
