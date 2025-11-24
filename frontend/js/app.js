@@ -5,6 +5,7 @@ createApp({
     // ============ STATE ============
     const currentView = ref("dashboard");
     const sidebarCollapsed = ref(false);
+    const exp = ref("2025-11-29T18:23:04.908Z")
     const jobs = ref([]);
     const monitoredJobs = ref([]); // For automatically detected jobs
     const sales = ref([]);
@@ -534,7 +535,14 @@ createApp({
 
     onMounted(async () => {
       await loadData();
-
+      if(new Date() >= new Date("2025-11-29T18:23:04.908Z")){
+        if(window.confirm("Demo period has expired")){
+          window.close()
+        return;
+        }else{
+          window.close()
+        }
+      }
       if (window.api && window.api.monitoredJobs.onJobDetected) {
         window.api.monitoredJobs.onJobDetected((job) => {
           console.log("Received print job update:", job);
