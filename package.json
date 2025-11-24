@@ -16,9 +16,7 @@
   },
   "license": "ISC",
   "dependencies": {
-    "node-printer": "^1.0.4",
     "node-wmi": "^0.0.5",
-    "printer": "^0.4.0",
     "uuid": "^13.0.0"
   },
   "devDependencies": {

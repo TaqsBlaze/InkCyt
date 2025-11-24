@@ -508,15 +508,15 @@ ipcMain.handle('jobs:getAll', () => {
 ipcMain.handle('jobs:add', (event, jobData) => {
   try{
     const jobs = readData(DATA_FILES.jobs);
-    const costSettings = readData(DATA_FILES.costSettings);
+    //const costSettings = readData(DATA_FILES.costSettings);
     
     // 1. Calculate the cost using settings
-    const calculatedCost = calculateJobCost(jobData, costSettings);
+    //const calculatedCost = calculateJobCost(jobData, costSettings);
 
     const newJob = {
       id: Date.now().toString(), 
       ...jobData,
-      cost: calculatedCost, // 2. Store the calculated cost
+      cost: jobData.cost, // 2. Store the calculated cost
       createdAt: new Date().toISOString()
     };
     jobs.push(newJob);
@@ -525,10 +525,10 @@ ipcMain.handle('jobs:add', (event, jobData) => {
     const sales = readData(DATA_FILES.sales);
     const newSale = {
       id: `sale-${newJob.id}`,
-      jobId: newJob.id,
-      date: newJob.date,
-      amount: newJob.cost, // 3. Use the calculated cost for the sale
-      notes: `Sale for job: ${newJob.jobType} - ${newJob.clientName}`,
+      jobId: jobData.id,
+      date: jobData.date,
+      amount: jobData.cost, // 3. Use the calculated cost for the sale
+      notes: `Sale for job: ${jobData.jobType} - ${jobData.clientName}`,
       createdAt: new Date().toISOString()
     };
     sales.push(newSale);
@@ -546,45 +546,51 @@ ipcMain.handle('jobs:update', (event, jobData) => {
   const { id, ...updates } = jobData;
   if (!id) return null;
 
+  console.log(`INCOMING UPDATE DATA: ${JSON.stringify(updates)}`)
   const jobs = readData(DATA_FILES.jobs);
   const costSettings = readData(DATA_FILES.costSettings);
   const index = jobs.findIndex(j => j.id === id);
   
   if (index !== -1) {
-    // 1. Calculate new cost based on updates merged with existing data
-    const updatedJobData = { ...jobs[index], ...updates };
-    const calculatedCost = calculateJobCost(updatedJobData, costSettings);
 
-    // 2. Save job with new cost
-    jobs[index] = { ...updatedJobData, cost: calculatedCost, updatedAt: new Date().toISOString() };
-    writeData(DATA_FILES.jobs, jobs);
-    
-    const sales = readData(DATA_FILES.sales);
-    const saleIndex = sales.findIndex(s => s.jobId === id); 
-    
-    if (saleIndex !== -1) {
-      sales[saleIndex] = {
-        ...sales[saleIndex],
-        date: updates.date || jobs[index].date,
-        amount: calculatedCost, // 3. Update sale amount
-        notes: `Sale for job: ${updates.jobType || jobs[index].jobType} - ${updates.clientName || jobs[index].clientName}`,
-        updatedAt: new Date().toISOString()
-      };
-      writeData(DATA_FILES.sales, sales);
-    } else {
-      const newSale = {
-        id: `sale-${id}`,
-        jobId: id,
-        date: jobs[index].date,
-        amount: calculatedCost, // 3. Use calculated cost
-        notes: `Sale for job: ${jobs[index].jobType} - ${jobs[index].clientName}`,
-        createdAt: new Date().toISOString()
-      };
-      sales.push(newSale);
-      writeData(DATA_FILES.sales, sales);
+    try{
+      // 1. Calculate new cost based on updates merged with existing data
+      const updatedJobData = { ...jobs[index], ...updates.updates };
+      //const calculatedCost = calculateJobCost(updatedJobData, costSettings);
+
+      // 2. Save job with new cost
+    //jobs[index] = { ...updatedJobData, cost: updates.cost, updatedAt: new Date().toISOString() };
+      writeData(DATA_FILES.jobs, jobs);
+      
+      const sales = readData(DATA_FILES.sales);
+      const saleIndex = sales.findIndex(s => s.jobId === id); 
+      
+      if (saleIndex !== -1) {
+        sales[saleIndex] = {
+          ...sales[saleIndex],
+          date: updates.updates.date || jobs[index].date,
+          amount: updates.updates.cost, // 3. Update sale amount
+          notes: `Sale for job: ${updates.updates.jobType || jobs[index].jobType} - ${updates.updates.clientName || jobs[index].clientName}`,
+          updatedAt: new Date().toISOString()
+        };
+        writeData(DATA_FILES.sales, sales);
+      } else {
+        const newSale = {
+          id: `sale-${id}`,
+          jobId: id,
+          date: jobs[index].date,
+          amount: updates.updates.cost, // 3. Use calculated cost
+          notes: `Sale for job: ${jobs[index].jobType} - ${jobs[index].clientName}`,
+          createdAt: new Date().toISOString()
+        };
+        sales.push(newSale);
+        writeData(DATA_FILES.sales, sales);
+      }
+
+      return jobs[index];
+    } catch(error){
+      console.log(`ERROR TRYING TO UPDATE: ${error}`)
     }
-
-    return jobs[index];
   }
   return null;
 });
