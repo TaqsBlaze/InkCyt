@@ -546,7 +546,7 @@ ipcMain.handle('jobs:update', (event, jobData) => {
   const { id, ...updates } = jobData;
   if (!id) return null;
 
-  console.log(`INCOMING UPDATE DATA: ${JSON.stringify(updates)}`)
+  console.log(`INCOMING UPDATE DATA: ${JSON.stringify(updates.updates)}`)
   const jobs = readData(DATA_FILES.jobs);
   const costSettings = readData(DATA_FILES.costSettings);
   const index = jobs.findIndex(j => j.id === id);
@@ -559,11 +559,11 @@ ipcMain.handle('jobs:update', (event, jobData) => {
       //const calculatedCost = calculateJobCost(updatedJobData, costSettings);
 
       // 2. Save job with new cost
-    //jobs[index] = { ...updatedJobData, cost: updates.cost, updatedAt: new Date().toISOString() };
+    jobs[index] = { ...updatedJobData, cost: updates.updates.cost, updatedAt: new Date().toISOString() };
       writeData(DATA_FILES.jobs, jobs);
       
       const sales = readData(DATA_FILES.sales);
-      const saleIndex = sales.findIndex(s => s.jobId === id); 
+      const saleIndex = sales.findIndex(s => s.id === `sale-${id}`); 
       
       if (saleIndex !== -1) {
         sales[saleIndex] = {
@@ -596,15 +596,29 @@ ipcMain.handle('jobs:update', (event, jobData) => {
 });
 
 ipcMain.handle('jobs:delete', (event, id) => {
-  const jobs = readData(DATA_FILES.jobs);
-  const filteredJobs = jobs.filter(j => j.id !== id);
-  const writeJobsSuccess = writeData(DATA_FILES.jobs, filteredJobs);
 
-  if (writeJobsSuccess) {
+  try{
+    const jobs = readData(DATA_FILES.jobs);
+    const index = jobs.filter(j => j.id !== id);
     const sales = readData(DATA_FILES.sales);
-    const filteredSales = sales.filter(s => s.jobId !== id);
-    writeData(DATA_FILES.sales, filteredSales);
-    return true;
+    const saleIndex = sales.findIndex(j => j.id === id);
+    //const writeJobsSuccess = writeData(DATA_FILES.jobs, filteredJobs);
+
+    if (index !== -1) {
+      //Deleting job record
+      jobs.splice(index, 1);
+      writeData(DATA_FILES.jobs, jobs)
+      return true;
+    }else{
+      console.log("Write not successfull")
+    }
+    if(saleIndex !== -1){
+      //Deleting sale record
+      sales.splice(index, 1);
+      writeData(DATA_FILES.sales, sales);
+    }
+  } catch(error){
+    console.log(`FAILED TO DELETE SALE RECORD: ${error}`)
   }
   return false;
 });
