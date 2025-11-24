@@ -1,25 +1,25 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
-const printer = require('node-printer');
+const wmi = require('node-wmi');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
+const {v4: uuidv4} = require('uuid');
 
 let mainWindow;
 let splashScreen;
-const DATA_DIR = path.join(app.getPath('userData'), 'data');
+const DATA_DIR = path.join(app.getPath('userData'), 'InkCyt\\data');
 
 // Ensure data directory exists
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
-
 // Initialize JSON files if they don't exist
 const DATA_FILES = {
   jobs: path.join(DATA_DIR, 'print_jobs.json'),
   sales: path.join(DATA_DIR, 'sales.json'),
   expenses: path.join(DATA_DIR, 'expenses.json'),
-  monitoredJobs: path.join(DATA_DIR, 'print_job_log.json'), // NEW: Historical log of detected jobs
-  costSettings: path.join(DATA_DIR, 'cost_settings.json') // ADDED: For cost settings
+  monitoredJobs: path.join(DATA_DIR, 'print_job_log.json'),
+  costSettings: path.join(DATA_DIR, 'cost_settings.json')
 };
 
 // Default cost settings structure
@@ -43,18 +43,11 @@ const DEFAULT_COST_SETTINGS = {
 
 Object.values(DATA_FILES).forEach(file => {
   if (!fs.existsSync(file)) {
-    // ADDED: Special handling for settings file to write default structure
     if (file.endsWith('cost_settings.json')) {
       fs.writeFileSync(file, JSON.stringify(DEFAULT_COST_SETTINGS, null, 2), 'utf8');
     } else {
       fs.writeFileSync(file, JSON.stringify([]), 'utf8');
     }
-  }
-});
-
-Object.values(DATA_FILES).forEach(file => {
-  if (!fs.existsSync(file)) {
-    fs.writeFileSync(file, JSON.stringify([]), 'utf8');
   }
 });
 
@@ -65,6 +58,9 @@ function readData(file) {
     return JSON.parse(data);
   } catch (err) {
     console.error('Error reading file:', err);
+    if (file.endsWith('cost_settings.json')) {
+      return DEFAULT_COST_SETTINGS;
+    }
     return [];
   }
 }
@@ -79,12 +75,32 @@ function writeData(file, data) {
   }
 }
 
-// Helper to save a single monitored job to the log file
+// --- NEW: Cost Calculation Logic ---
+function calculateJobCost(job, settings) {
+  const quantity = parseFloat(job.quantity) || 0;
+  const perPageCost = parseFloat(settings.perPage) || 0;
+  
+  // Handle potential missing keys in settings gracefully
+  const qualityCost = settings.quality ? (parseFloat(settings.quality[job.quality] || 0)) : 0;
+  const paperCost = settings.paper ? (parseFloat(settings.paper[job.paperType] || 0)) : 0;
+  const printTypeCost = settings.printType ? (parseFloat(settings.printType[job.printType] || 0)) : 0;
+  
+  // Base cost calculation
+  let totalCost = quantity * perPageCost;
+  totalCost += qualityCost * quantity;
+  totalCost += paperCost * quantity;
+  totalCost += printTypeCost * quantity;
+  totalCost += parseFloat(job.initialCost || 0);
+
+  return parseFloat(totalCost.toFixed(2));
+}
+// --- END NEW ---
+
 function saveMonitoredJob(jobData) {
   try {
     const jobs = readData(DATA_FILES.monitoredJobs);
     const newJob = { id: uuidv4(), ...jobData, submittedTime: new Date().toISOString() };
-    jobs.unshift(newJob); // Add to the start so newest jobs are first
+    jobs.unshift(newJob); 
     writeData(DATA_FILES.monitoredJobs, jobs);
     return newJob;
   } catch (error) {
@@ -93,7 +109,6 @@ function saveMonitoredJob(jobData) {
   }
 }
 
-// Create main window
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -107,23 +122,33 @@ function createWindow() {
   });
 
   mainWindow.loadFile('frontend/index.html');
-  mainWindow.setMenuBarVisibility(false);
+  mainWindow.setMenuBarVisibility(true);
   mainWindow.maximize();
-  //mainWindow.autoHideMenuBar(false)
+  mainWindow.setAutoHideMenuBar(true);
+  mainWindow.setFocusable(true);
+  mainWindow.setHasShadow(true);
+  mainWindow.setVibrancy("fullscreen-ui");
   
-  // Open DevTools in development
   if (process.argv.includes('--dev')) {
     mainWindow.webContents.openDevTools();
   }
-  if(splashScreen){
-    splashScreen.close()
-  }
+  mainWindow.once('ready-to-show', () => {
+    if (splashScreen) {
+      splashScreen.close();
+    }
+    mainWindow.show();
+  });
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
 }
 const createSplashScreen = ()=>{
   splashScreen = new BrowserWindow({
-    width: 800,
-    height: 480,
+    width: 700,
+    height: 485,
     frame: false,
+    resizable: false,
     alwaysOnTop: true,
     webPreferences:{
       devTools:false,
@@ -134,6 +159,7 @@ const createSplashScreen = ()=>{
   });
   splashScreen.loadFile('frontend/splash/index.html');
   splashScreen.setMenuBarVisibility(false);
+  splashScreen.setVibrancy("fullscreen-ui");
 
   splashScreen.on('closed', () =>{
     splashScreen = null;
@@ -142,13 +168,10 @@ const createSplashScreen = ()=>{
 
 const initializeApplication = async ()=>{
   createSplashScreen();
-  setTimeout(createWindow, 8000);
+  setTimeout(createWindow, 5000);
 }
-// ===== START PRINT MONITORING =====
-  // Start the monitor after the window is created
-  startPrintMonitor();
-// ===== END PRINT MONITORING =====
 
+startPrintMonitor();
 
 app.whenReady().then(initializeApplication);
 
@@ -164,9 +187,8 @@ app.on('activate', () => {
   }
 });
 
-// ============ NEW: PRINT JOB MONITORING ============
+// ============ PRINT JOB MONITORING (WMI) ============
 const activeJobs = new Map();
-
 
 function formatJob(job, printerName) {
   if (!job) return null;
@@ -174,7 +196,6 @@ function formatJob(job, printerName) {
   let duration = null;
   if (job.completedTime && job.processingTime) {
     try {
-      // Ensure they are Date objects
       const completed = new Date(job.completedTime);
       const submitted = new Date(job.processingTime);
       if (!isNaN(completed) && !isNaN(submitted)) {
@@ -185,120 +206,285 @@ function formatJob(job, printerName) {
     }
   }
 
-  // Status is often an array, join it.
   const status = Array.isArray(job.status) ? job.status.join(', ') : (job.status || 'N/A');
 
   return {
-    id: job.id,
+    id: job.JobId || job.id,
     printerName: printerName,
-    documentName: job.document || 'Unknown Document',
+    documentName: job.Name || job.document || 'Unknown Document',
     status: status,
-    pages: job.pagesTotal || 0,
-    quality: (job.dpi && job.dpi.length) ? `${job.dpi.join('x')} dpi` : (job.options ? job.options['print-quality'] : 'N/A'),
-    paperSize: job.media || (job.options ? job.options.media : 'N/A'),
-    duration: duration, // in seconds
-    user: job.user || 'N/A',
-    submittedTime: job.processingTime || new Date()
+    pages: job.TotalPages || job.pagesTotal || 0,
+    quality: job.quality || 'N/A',
+    paperSize: job.paperSize || 'N/A',
+    duration: duration, 
+    user: job.Owner || job.user || 'N/A',
+    submittedTime: job.processingTime || job.TimeSubmitted || new Date()
   };
 }
 
-/**
- * Polls printers for job status changes and sends updates to the renderer.
- */
-function startPrintMonitor() {
-  console.log('Starting print job monitor...');
+// function getPrinterStatusFromWMI(statusCode) {
+//   const statusMap = {
+//     '1': 'Other',
+//     '2': 'Unknown',
+//     '3': 'Idle',
+//     '4': 'Running',
+//     '5': 'Stopped'
+//   };
+//   return statusMap[statusCode] || 'N/A';
+// }
+
+// function getJobStatusFromWMI(statusCode) {
+//   const jobStatusMap = {
+//     '1': 'Other',
+//     '2': 'Unknown',
+//     '3': 'Hold',
+//     '4': 'Processing',
+//     '5': 'Processed',
+//     '6': 'Cancelled',
+//     '7': 'Deleted'
+//   };
+//   return jobStatusMap[statusCode] || 'Unknown';
+// }
+
+// function startPrintMonitor() {
+//   console.log('Starting print job monitor with WMI...');
   
-  setInterval(() => {
-    if (!mainWindow) {
-      return; // Don't do anything if the window isn't open
-    }
+//   let isQuerying = false; // Prevent overlapping queries
+  
+//   monitoringInterval = setInterval(async () => {
+//     if (!mainWindow || isQuerying) return;
     
-    let defaultPrinterName;
-    let currentJobs = [];
-    try {
-      defaultPrinterName = printer.getDefaultPrinterName();
-      if (!defaultPrinterName) {
-        // console.warn('No default printer found.');
-        return;
-      }
-      
-      // Get list of all jobs from the default printer
-      currentJobs = printer.getJobs(defaultPrinterName, 0, 100) || []; // Get last 100 jobs
-      
-    } catch (error) {
-      console.error('Error getting print jobs:', error.message);
-      return;
-    }
+//     isQuerying = true;
 
-    const currentJobIds = new Set(currentJobs.map(j => j.id));
+//     try {
+//       // Query for print jobs using WMI with timeout
+//       const jobs = await Promise.race([
+//         new Promise((resolve, reject) => {
+//           wmi.Query({
+//             class: 'Win32_PrintJob',
+//             properties: ['JobId', 'Name', 'Owner', 'TimeSubmitted', 'TotalPages', 'Status', 'PrinterName']
+//           }, (err, results) => {
+//             if (err) reject(err);
+//             else resolve(results || []);
+//           });
+//         }),
+//         new Promise((_, reject) => 
+//           setTimeout(() => reject(new Error('WMI query timeout')), 5000)
+//         )
+//       ]);
 
-    // 1. Check for status changes or completions
-    for (const [jobId, oldJob] of activeJobs.entries()) {
-      if (!currentJobIds.has(jobId)) {
-        // Job has disappeared from the queue, assume completed or cancelled
-        console.log(`Job ${jobId} removed from queue. Sending final update.`);
-        
-        // Try to get final job details one last time
-        let finalJobData;
-        try {
-          finalJobData = printer.getJob(defaultPrinterName, jobId);
-        } catch (e) {
-          // Job is likely purged, use old data with updated status
-          finalJobData = oldJob;
-          finalJobData.status = oldJob.status.includes('CANCEL') ? 'Cancelled' : 'Completed';
-        }
+//       // Get list of printers
+//       const printers = await Promise.race([
+//         new Promise((resolve, reject) => {
+//           wmi.Query({
+//             class: 'Win32_Printer',
+//             properties: ['Name', 'Status', 'PrinterStatus']
+//           }, (err, results) => {
+//             if (err) reject(err);
+//             else resolve(results || []);
+//           });
+//         }),
+//         new Promise((_, reject) => 
+//           setTimeout(() => reject(new Error('WMI printer query timeout')), 5000)
+//         )
+//       ]);
 
-        const formatted = formatJob(finalJobData, defaultPrinterName);
-        if(formatted) {
-          // Ensure status reflects completion
-          if (formatted.status !== 'Completed' && formatted.status !== 'Cancelled') {
-             formatted.status = 'Completed (Purged)';
-          }
-          mainWindow.webContents.send('print-job-updated', formatted);
-        }
-        activeJobs.delete(jobId);
-      } else {
-        // Job is still in queue, check for status change
-        const newJob = currentJobs.find(j => j.id === jobId);
-        if (newJob && JSON.stringify(newJob.status) !== JSON.stringify(oldJob.status)) {
-          console.log(`Job ${jobId} status changed to: ${newJob.status}`);
-          activeJobs.set(jobId, newJob); // Update stored job
-          const formatted = formatJob(newJob, defaultPrinterName);
-          if(formatted) {
-            mainWindow.webContents.send('print-job-updated', formatted);
-          }
+//       if (!printers || printers.length === 0) {
+//         console.log('No printers available');
+//         isQuerying = false;
+//         return;
+//       }
+
+//       const currentJobIds = new Set(jobs.map(j => j.JobId));
+
+//       // Check for completed/removed jobs
+//       for (const [jobId, oldJob] of activeJobs.entries()) {
+//         if (!currentJobIds.has(jobId)) {
+//           const printerName = oldJob.PrinterName || printers[0].Name;
+//           oldJob.Status = '5'; // Mark as Processed
           
-          // If final status, remove from active monitoring
-          const statusStr = (formatted.status || '').toUpperCase();
-          if (statusStr.includes('PRINTED') || statusStr.includes('COMPLETED') || statusStr.includes('CANCELLED')) {
-            activeJobs.delete(jobId);
-          }
-        }
-      }
-    }
+//           const formatted = formatJob(oldJob, printerName);
+//           if (formatted && mainWindow) {
+//             mainWindow.webContents.send('print-job-updated', formatted);
+//           }
+//           activeJobs.delete(jobId);
+//         }
+//       }
 
-    //2. Add new jobs
-    for (const job of currentJobs) {
-      if (job && job.id && !activeJobs.has(job.id)) {
-        console.log(`New job detected: ${job.id}, Document: ${job.document}`);
-        activeJobs.set(job.id, job);
-        const formatted = formatJob(job, defaultPrinterName);
-        if (formatted) {
-          mainWindow.webContents.send('print-job-updated', formatted);
-        }
-      }
-    }
-  }, 3000); // Poll every 3 seconds
+//       // Process current jobs
+//       for (const job of jobs) {
+//         if (job && job.JobId) {
+//           const printerName = job.PrinterName || printers[0].Name;
+//           const jobStatus = getJobStatusFromWMI(job.Status);
+          
+//           if (!activeJobs.has(job.JobId)) {
+//             // New job detected
+//             activeJobs.set(job.JobId, job);
+//             const formatted = formatJob(job, printerName);
+//             if (formatted && mainWindow) {
+//               formatted.status = jobStatus;
+//               mainWindow.webContents.send('print-job-updated', formatted);
+//             }
+//           } else {
+//             // Check if job status changed
+//             const oldJob = activeJobs.get(job.JobId);
+//             if (oldJob.Status !== job.Status) {
+//               activeJobs.set(job.JobId, job);
+//               const formatted = formatJob(job, printerName);
+//               if (formatted && mainWindow) {
+//                 formatted.status = jobStatus;
+//                 mainWindow.webContents.send('print-job-updated', formatted);
+//               }
+//             }
+//           }
+
+//           // Remove completed jobs
+//           if (jobStatus === 'Processed' || jobStatus === 'Cancelled' || jobStatus === 'Deleted') {
+//             activeJobs.delete(job.JobId);
+//           }
+//         }
+//       }
+//     } catch (error) {
+//       console.error('Error in print monitor:', error.message);
+//     } finally {
+//       isQuerying = false;
+//     }
+//   }, 5000); // Increased to 5 seconds to prevent query overlap
+// }
+
+function getPrinterStatusFromWMI(statusCode) {
+  const statusMap = {
+    '1': 'Other',
+    '2': 'Unknown',
+    '3': 'Idle',
+    '4': 'Running',
+    '5': 'Stopped'
+  };
+  return statusMap[statusCode] || 'N/A';
 }
 
+function getJobStatusFromWMI(statusCode) {
+  const jobStatusMap = {
+    '1': 'Other',
+    '2': 'Unknown',
+    '3': 'Hold',
+    '4': 'Processing',
+    '5': 'Processed',
+    '6': 'Cancelled',
+    '7': 'Deleted'
+  };
+  return jobStatusMap[statusCode] || 'Unknown';
+}
 
-// ============ IPC HANDLERS - COST SETTINGS (NEW) ============
-/**
- * Get the current cost settings
- */
+function startPrintMonitor() {
+  console.log('Starting print job monitor with WMI...');
+  
+  let isQuerying = false; // Prevent overlapping queries
+  
+  monitoringInterval = setInterval(async () => {
+    if (!mainWindow || isQuerying) return;
+    
+    isQuerying = true;
+
+    try {
+      // Query for print jobs using WMI with timeout
+      const jobs = await Promise.race([
+        new Promise((resolve, reject) => {
+          wmi.Query({
+            class: 'Win32_PrintJob',
+            properties: ['JobId', 'Name', 'Owner', 'TimeSubmitted', 'TotalPages', 'Status', 'PrinterName']
+          }, (err, results) => {
+            if (err) reject(err);
+            else resolve(results || []);
+          });
+        }),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('WMI query timeout')), 5000)
+        )
+      ]);
+
+      // Get list of printers
+      const printers = await Promise.race([
+        new Promise((resolve, reject) => {
+          wmi.Query({
+            class: 'Win32_Printer',
+            properties: ['Name', 'Status', 'PrinterStatus']
+          }, (err, results) => {
+            if (err) reject(err);
+            else resolve(results || []);
+          });
+        }),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('WMI printer query timeout')), 5000)
+        )
+      ]);
+
+      if (!printers || printers.length === 0) {
+        console.log('No printers available');
+        isQuerying = false;
+        return;
+      }
+
+      const currentJobIds = new Set(jobs.map(j => j.JobId));
+
+      // Check for completed/removed jobs
+      for (const [jobId, oldJob] of activeJobs.entries()) {
+        if (!currentJobIds.has(jobId)) {
+          const printerName = oldJob.PrinterName || printers[0].Name;
+          oldJob.Status = '5'; // Mark as Processed
+          
+          const formatted = formatJob(oldJob, printerName);
+          if (formatted && mainWindow) {
+            mainWindow.webContents.send('print-job-updated', formatted);
+          }
+          activeJobs.delete(jobId);
+        }
+      }
+
+      // Process current jobs
+      for (const job of jobs) {
+        if (job && job.JobId) {
+          const printerName = job.PrinterName || printers[0].Name;
+          const jobStatus = getJobStatusFromWMI(job.Status);
+          
+          if (!activeJobs.has(job.JobId)) {
+            // New job detected
+            activeJobs.set(job.JobId, job);
+            const formatted = formatJob(job, printerName);
+            if (formatted && mainWindow) {
+              formatted.status = jobStatus;
+              mainWindow.webContents.send('print-job-updated', formatted);
+            }
+          } else {
+            // Check if job status changed
+            const oldJob = activeJobs.get(job.JobId);
+            if (oldJob.Status !== job.Status) {
+              activeJobs.set(job.JobId, job);
+              const formatted = formatJob(job, printerName);
+              if (formatted && mainWindow) {
+                formatted.status = jobStatus;
+                mainWindow.webContents.send('print-job-updated', formatted);
+              }
+            }
+          }
+
+          // Remove completed jobs
+          if (jobStatus === 'Processed' || jobStatus === 'Cancelled' || jobStatus === 'Deleted') {
+            activeJobs.delete(job.JobId);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error in print monitor:', error.message);
+    } finally {
+      isQuerying = false;
+    }
+  }, 5000); // Increased to 5 seconds to prevent query overlap
+}
+
+// ============ IPC HANDLERS ============
+
 ipcMain.handle('settings:get', () => {
-  // readData will return the parsed JSON or an empty array on error.
-  // We check if it's an array (error) and return defaults.
   let settings = readData(DATA_FILES.costSettings);
   if (Array.isArray(settings) || Object.keys(settings).length === 0) {
     return DEFAULT_COST_SETTINGS;
@@ -306,75 +492,122 @@ ipcMain.handle('settings:get', () => {
   return settings;
 });
 
-/**
- * Save the cost settings
- */
 ipcMain.handle('settings:save', (event, settingsData) => {
   return writeData(DATA_FILES.costSettings, settingsData);
 });
 
-// ============ IPC HANDLERS - PRINT JOBS ============
+ipcMain.handle('monitoredJobs:getAll', () => {
+  return readData(DATA_FILES.monitoredJobs);
+});
 
 ipcMain.handle('jobs:getAll', () => {
   return readData(DATA_FILES.jobs);
 });
 
+// --- UPDATED: Calculate cost in jobs:add ---
 ipcMain.handle('jobs:add', (event, jobData) => {
-  const jobs = readData(DATA_FILES.jobs);
-  const newJob = {
-    id: Date.now().toString(),
-    ...jobData,
-    createdAt: new Date().toISOString()
-  };
-  jobs.push(newJob);
-  writeData(DATA_FILES.jobs, jobs);
-  return newJob;
+  try{
+    const jobs = readData(DATA_FILES.jobs);
+    //const costSettings = readData(DATA_FILES.costSettings);
+    
+    // 1. Calculate the cost using settings
+    //const calculatedCost = calculateJobCost(jobData, costSettings);
+
+    const newJob = {
+      id: Date.now().toString(), 
+      ...jobData,
+      cost: jobData.cost, // 2. Store the calculated cost
+      createdAt: new Date().toISOString()
+    };
+    jobs.push(newJob);
+    writeData(DATA_FILES.jobs, jobs);
+
+    const sales = readData(DATA_FILES.sales);
+    const newSale = {
+      id: `sale-${newJob.id}`,
+      jobId: jobData.id,
+      date: jobData.date,
+      amount: jobData.cost, // 3. Use the calculated cost for the sale
+      notes: `Sale for job: ${jobData.jobType} - ${jobData.clientName}`,
+      createdAt: new Date().toISOString()
+    };
+    sales.push(newSale);
+    writeData(DATA_FILES.sales, sales);
+
+    return newJob;
+  } catch(error){
+    console.log(`Error adding job: ${error.message}`)
+    return null;
+  }
 });
 
-ipcMain.handle('jobs:update', (event, { id, updates }) => {
+// --- UPDATED: Calculate cost in jobs:update ---
+ipcMain.handle('jobs:update', (event, jobData) => { 
+  const { id, ...updates } = jobData;
+  if (!id) return null;
+
+  console.log(`INCOMING UPDATE DATA: ${JSON.stringify(updates)}`)
   const jobs = readData(DATA_FILES.jobs);
+  const costSettings = readData(DATA_FILES.costSettings);
   const index = jobs.findIndex(j => j.id === id);
+  
   if (index !== -1) {
-    jobs[index] = { ...jobs[index], ...updates, updatedAt: new Date().toISOString() };
-    writeData(DATA_FILES.jobs, jobs);
-    return jobs[index];
+
+    try{
+      // 1. Calculate new cost based on updates merged with existing data
+      const updatedJobData = { ...jobs[index], ...updates.updates };
+      //const calculatedCost = calculateJobCost(updatedJobData, costSettings);
+
+      // 2. Save job with new cost
+    //jobs[index] = { ...updatedJobData, cost: updates.cost, updatedAt: new Date().toISOString() };
+      writeData(DATA_FILES.jobs, jobs);
+      
+      const sales = readData(DATA_FILES.sales);
+      const saleIndex = sales.findIndex(s => s.jobId === id); 
+      
+      if (saleIndex !== -1) {
+        sales[saleIndex] = {
+          ...sales[saleIndex],
+          date: updates.updates.date || jobs[index].date,
+          amount: updates.updates.cost, // 3. Update sale amount
+          notes: `Sale for job: ${updates.updates.jobType || jobs[index].jobType} - ${updates.updates.clientName || jobs[index].clientName}`,
+          updatedAt: new Date().toISOString()
+        };
+        writeData(DATA_FILES.sales, sales);
+      } else {
+        const newSale = {
+          id: `sale-${id}`,
+          jobId: id,
+          date: jobs[index].date,
+          amount: updates.updates.cost, // 3. Use calculated cost
+          notes: `Sale for job: ${jobs[index].jobType} - ${jobs[index].clientName}`,
+          createdAt: new Date().toISOString()
+        };
+        sales.push(newSale);
+        writeData(DATA_FILES.sales, sales);
+      }
+
+      return jobs[index];
+    } catch(error){
+      console.log(`ERROR TRYING TO UPDATE: ${error}`)
+    }
   }
   return null;
 });
 
 ipcMain.handle('jobs:delete', (event, id) => {
   const jobs = readData(DATA_FILES.jobs);
-  const filtered = jobs.filter(j => j.id !== id);
-  writeData(DATA_FILES.jobs, filtered);
-  return true;
+  const filteredJobs = jobs.filter(j => j.id !== id);
+  const writeJobsSuccess = writeData(DATA_FILES.jobs, filteredJobs);
+
+  if (writeJobsSuccess) {
+    const sales = readData(DATA_FILES.sales);
+    const filteredSales = sales.filter(s => s.jobId !== id);
+    writeData(DATA_FILES.sales, filteredSales);
+    return true;
+  }
+  return false;
 });
-
-// ============ IPC HANDLERS - SALES ============
-
-ipcMain.handle('sales:getAll', () => {
-  return readData(DATA_FILES.sales);
-});
-
-ipcMain.handle('sales:add', (event, saleData) => {
-  const sales = readData(DATA_FILES.sales);
-  const newSale = {
-    id: Date.now().toString(),
-    ...saleData,
-    createdAt: new Date().toISOString()
-  };
-  sales.push(newSale);
-  writeData(DATA_FILES.sales, sales);
-  return newSale;
-});
-
-ipcMain.handle('sales:delete', (event, id) => {
-  const sales = readData(DATA_FILES.sales);
-  const filtered = sales.filter(s => s.id !== id);
-  writeData(DATA_FILES.sales, filtered);
-  return true;
-});
-
-// ============ IPC HANDLERS - EXPENSES ============
 
 ipcMain.handle('expenses:getAll', () => {
   return readData(DATA_FILES.expenses);
@@ -383,7 +616,7 @@ ipcMain.handle('expenses:getAll', () => {
 ipcMain.handle('expenses:add', (event, expenseData) => {
   const expenses = readData(DATA_FILES.expenses);
   const newExpense = {
-    id: Date.now().toString(),
+    id: `exp-${Date.now().toString()}`,
     ...expenseData,
     createdAt: new Date().toISOString()
   };
@@ -399,8 +632,6 @@ ipcMain.handle('expenses:delete', (event, id) => {
   return true;
 });
 
-// ============ IPC HANDLERS - REPORTS ============
-
 ipcMain.handle('reports:getDashboard', () => {
   const jobs = readData(DATA_FILES.jobs);
   const sales = readData(DATA_FILES.sales);
@@ -409,15 +640,47 @@ ipcMain.handle('reports:getDashboard', () => {
   const today = new Date().toISOString().split('T')[0];
   
   const todayJobs = jobs.filter(j => j.date === today);
-  const todaySales = sales.filter(s => s.date === today);
-  const todayExpenses = expenses.filter(e => e.date === today);
   
+  const totalSales = sales.reduce((sum, s) => sum + parseFloat(s.amount || 0), 0);
+  const totalExpenses = expenses.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0);
+
+  const salesByDate = sales.reduce((acc, sale) => {
+    const date = sale.date;
+    const amount = parseFloat(sale.amount || 0);
+    acc[date] = (acc[date] || 0) + amount;
+    return acc;
+  }, {});
+
+  const salesLast7Days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const dateString = d.toISOString().split('T')[0];
+    salesLast7Days.push({
+      date: dateString,
+      total: salesByDate[dateString] || 0,
+    });
+  }
+
+  const expensesByCategoryMap = expenses.reduce((acc, expense) => {
+    const category = expense.category || 'Other';
+    const amount = parseFloat(expense.amount || 0);
+    acc[category] = (acc[category] || 0) + amount;
+    return acc;
+  }, {});
+
+  const expensesByCategory = Object.keys(expensesByCategoryMap).map(category => ({
+    category: category,
+    total: expensesByCategoryMap[category],
+  }));
+
   return {
     jobsToday: todayJobs.length,
-    totalSales: todaySales.reduce((sum, s) => sum + parseFloat(s.amount || 0), 0),
-    totalExpenses: todayExpenses.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0),
-    netProfit: todaySales.reduce((sum, s) => sum + parseFloat(s.amount || 0), 0) - 
-               todayExpenses.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0)
+    totalSales: totalSales, 
+    totalExpenses: totalExpenses, 
+    netProfit: totalSales - totalExpenses, 
+    salesLast7Days: salesLast7Days,
+    expensesByCategory: expensesByCategory,
   };
 });
 
@@ -434,14 +697,49 @@ ipcMain.handle('reports:getByPeriod', (event, { startDate, endDate }) => {
   const periodSales = filterByDate(sales);
   const periodExpenses = filterByDate(expenses);
   
+  const totalSales = periodSales.reduce((sum, s) => sum + parseFloat(s.amount || 0), 0);
+  const totalExpenses = periodExpenses.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0);
+  
+  // 1. Profit Breakdown (Daily Sales vs Expenses)
+  const dateMap = {}; 
+
+  periodSales.forEach(sale => {
+    dateMap[sale.date] = dateMap[sale.date] || { sales: 0, expenses: 0 };
+    dateMap[sale.date].sales += parseFloat(sale.amount || 0);
+  });
+
+  periodExpenses.forEach(expense => {
+    dateMap[expense.date] = dateMap[expense.date] || { sales: 0, expenses: 0 };
+    dateMap[expense.date].expenses += parseFloat(expense.amount || 0);
+  });
+
+  const profitBreakdown = Object.keys(dateMap).sort().map(date => ({
+    date: date,
+    sales: dateMap[date].sales,
+    expenses: dateMap[date].expenses
+  }));
+
+  // 2. Job Type Distribution
+  const jobTypeCountMap = periodJobs.reduce((acc, job) => {
+    const type = job.jobType || 'Other';
+    acc[type] = (acc[type] || 0) + 1;
+    return acc;
+  }, {});
+  
+  const jobTypeDistribution = Object.keys(jobTypeCountMap).map(type => ({
+    type: type,
+    count: jobTypeCountMap[type]
+  }));
+
   return {
     jobs: periodJobs,
     sales: periodSales,
     expenses: periodExpenses,
     totalJobs: periodJobs.length,
-    totalSales: periodSales.reduce((sum, s) => sum + parseFloat(s.amount || 0), 0),
-    totalExpenses: periodExpenses.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0),
-    netProfit: periodSales.reduce((sum, s) => sum + parseFloat(s.amount || 0), 0) - 
-               periodExpenses.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0)
+    totalSales: totalSales,
+    totalExpenses: totalExpenses,
+    netProfit: totalSales - totalExpenses,
+    profitBreakdown: profitBreakdown,
+    jobTypeDistribution: jobTypeDistribution
   };
 });

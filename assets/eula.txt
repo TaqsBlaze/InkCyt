@@ -1,0 +1,36 @@
+END USER LICENSE AGREEMENT (EULA)
+
+Last Updated: 2025-11-17
+
+This End User License Agreement ("Agreement") is a binding legal agreement between you (either an individual or a single entity) and OpenProject ("Licensor"), the author and owner of the software application "InkCyt" ("Software").
+
+By installing, copying, or otherwise using the Software, you agree to be bound by the terms of this Agreement. If you do not agree to the terms of this Agreement, do not install or use the Software.
+
+GRANT OF LICENSE
+Subject to the terms and conditions of this Agreement, Licensor grants you a limited, non-exclusive, non-transferable, revocable license to install and use one (1) copy of the Software on a single computer or device that you own or control, solely for your personal or internal business purposes.
+
+RESTRICTIONS ON USE
+You shall not, and shall not permit any third party to:
+a) Modify, adapt, translate, reverse engineer, decompile, disassemble, or create derivative works based on the Software.
+b) Rent, lease, sublicense, sell, assign, or otherwise transfer your rights in the Software.
+c) Remove, alter, or obscure any proprietary notices (including copyright and trademark notices) on the Software or its documentation.
+d) Use the Software to perform any illegal or fraudulent activity.
+e) Use the Software in any way that violates the terms of this Agreement.
+
+INTELLECTUAL PROPERTY
+The Software is licensed, not sold. You acknowledge that the Software, including all code, graphics, user interfaces, and documentation, is the exclusive property of Licensor and is protected by copyright, trademark, and other intellectual property laws. All rights not expressly granted to you in this Agreement are reserved by Licensor.
+
+TERMINATION
+This Agreement is effective until terminated. Your rights under this license will terminate automatically without notice from Licensor if you fail to comply with any term(s) of this Agreement. Upon termination, you shall immediately cease all use of the Software and destroy all copies, full or partial, of the Software in your possession or control.
+
+DISCLAIMER OF WARRANTIES
+THE SOFTWARE IS PROVIDED "AS IS," WITHOUT WARRANTY OF ANY KIND. LICENSOR DISCLAIMS ALL WARRANTIES AND CONDITIONS, EXPRESS OR IMPLIED, INCLUDING, BUT NOT LIMITED TO, IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. LICENSOR DOES NOT WARRANT THAT THE SOFTWARE WILL MEET YOUR REQUIREMENTS OR THAT ITS OPERATION WILL BE UNINTERRUPTED OR ERROR-FREE. YOU ASSUME THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE SOFTWARE.
+
+LIMITATION OF LIABILITY
+IN NO EVENT SHALL LICENSOR BE LIABLE FOR ANY SPECIAL, INCIDENTAL, INDIRECT, OR CONSEQUENTIAL DAMAGES WHATSOEVER (INCLUDING, BUT NOT LIMITED TO, DAMAGES FOR LOSS OF PROFITS, BUSINESS INTERRUPTION, LOSS OF INFORMATION, OR ANY OTHER PECUNIARY LOSS) ARISING OUT OF THE USE OF OR INABILITY TO USE THE SOFTWARE, EVEN IF LICENSOR HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES. IN ANY CASE, LICENSOR'S ENTIRE LIABILITY UNDER ANY PROVISION OF THIS AGREEMENT SHALL BE LIMITED TO THE AMOUNT ACTUALLY PAID BY YOU FOR THE SOFTWARE, IF ANY.
+
+GOVERNING LAW
+This Agreement shall be governed by and construed in accordance with the laws of [Your State/Country], without regard to its conflict of law principles. Any legal action or proceeding arising under this Agreement will be brought exclusively in the federal or state courts located in [Your City, State/Country], and the parties hereby consent to the personal jurisdiction and venue therein.
+
+ENTIRE AGREEMENT
+This Agreement constitutes the entire agreement between you and Licensor concerning the Software and supersedes all prior or contemporaneous oral or written communications, proposals, and representations.

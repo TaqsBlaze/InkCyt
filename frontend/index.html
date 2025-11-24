@@ -8,6 +8,8 @@
   <script src="js/tailwind.js"></script>
   <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
   <script src="js/vue3.js"></script>
+  <!-- ADDED: Chart.js CDN -->
+  <script src="js/chart.js"></script>
   <link rel="stylesheet" href="css/daisyui.css">
 
   <script>
@@ -87,22 +89,24 @@
           @click="currentView = 'jobs'" 
           :class="currentView === 'jobs' ? 'bg-base-200 text-base-content' : 'text-base-content/70 hover:text-base-content hover:bg-base-200'"
           class="w-full flex items-center px-3 py-2.5 rounded-md transition text-sm font-medium group"
-          :title="sidebarCollapsed ? 'Print Jobs' : ''">
+          :title="sidebarCollapsed ? 'Monitored Jobs' : ''">
           <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
           </svg>
-          <span v-show="!sidebarCollapsed" class="ml-3">Print Jobs</span>
+          <span v-show="!sidebarCollapsed" class="ml-3">Monitored Jobs</span>
         </button>
 
+        <!-- UPDATED: "Sales" button is now "Manual Jobs" -->
         <button 
-          @click="currentView = 'sales'" 
-          :class="currentView === 'sales' ? 'bg-base-200 text-base-content' : 'text-base-content/70 hover:text-base-content hover:bg-base-200'"
+          @click="currentView = 'manual-jobs'" 
+          :class="currentView === 'manual-jobs' ? 'bg-base-200 text-base-content' : 'text-base-content/70 hover:text-base-content hover:bg-base-200'"
           class="w-full flex items-center px-3 py-2.5 rounded-md transition text-sm font-medium group"
-          :title="sidebarCollapsed ? 'Sales' : ''">
+          :title="sidebarCollapsed ? 'Manual Jobs' : ''">
+          <!-- UPDATED: Icon changed from dollar sign to clipboard list -->
           <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
           </svg>
-          <span v-show="!sidebarCollapsed" class="ml-3">Sales</span>
+          <span v-show="!sidebarCollapsed" class="ml-3">Manual Jobs</span>
         </button>
 
         <button 
@@ -229,6 +233,25 @@
             </div>
           </div>
         </div>
+
+        <!-- NEW: Charts Section -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-8">
+          <!-- Sales Chart -->
+          <div class="bg-base-200 rounded-lg p-6">
+            <h3 class="text-lg font-semibold mb-4 text-base-content">Recent Sales (Last 7 Days)</h3>
+            <div class="h-64 md:h-80">
+              <canvas id="salesChart"></canvas>
+            </div>
+          </div>
+          <!-- Expense Chart -->
+          <div class="bg-base-200 rounded-lg p-6">
+            <h3 class="text-lg font-semibold mb-4 text-base-content">Expenses by Category</h3>
+            <div class="h-64 md:h-80 flex items-center justify-center">
+              <canvas id="expenseChart"></canvas>
+            </div>
+          </div>
+        </div>
+        <!-- END: Charts Section -->
       </div>
 
       <!-- Print Jobs View (Now for Monitored Jobs) -->
@@ -283,12 +306,12 @@
         </div>
       </div>
 
-      <!-- Sales View (Now shows Print Jobs) -->
-      <div v-if="currentView === 'sales'" class="p-8 max-w-7xl mx-auto">
+      <!-- UPDATED: "Sales" view is now "Manual Jobs" -->
+      <div v-if="currentView === 'manual-jobs'" class="p-8 max-w-7xl mx-auto">
         <div class="flex justify-between items-center mb-6">
           <div>
-            <h2 class="text-3xl font-bold mb-2">Print Jobs</h2>
-            <p class="text-base-content/70 text-sm">Manage your printing jobs</p>
+            <h2 class="text-3xl font-bold mb-2">Manual Jobs</h2>
+            <p class="text-base-content/70 text-sm">Manage your printing jobs. Adding a job here automatically creates a sale record.</p>
           </div>
           <button 
             @click="showJobModal = true; editingJob = null" 
@@ -315,6 +338,9 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-base-300">
+                <tr v-if="jobs.length === 0">
+                  <td colspan="7" class="px-6 py-4 text-sm text-center text-base-content/70">No manual jobs added yet.</td>
+                </tr>
                 <tr v-for="job in jobs" :key="job.id" class="hover:bg-base-300 transition">
                   <td class="px-6 py-4 text-sm">{{ job.clientName }}</td>
                   <td class="px-6 py-4 text-sm text-base-content/70">{{ job.jobType }}</td>
@@ -345,7 +371,7 @@
             <p class="text-base-content/70 text-sm">Monitor your spending</p>
           </div>
           <button 
-            @click="showExpenseModal = true" 
+            @click="showExpenseModal = true; resetExpenseForm()" 
             class="btn btn-neutral btn-sm flex items-center gap-2">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
@@ -367,6 +393,9 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-base-300">
+                 <tr v-if="expenses.length === 0">
+                  <td colspan="5" class="px-6 py-4 text-sm text-center text-base-content/70">No expenses added yet.</td>
+                </tr>
                 <tr v-for="expense in expenses" :key="expense.id" class="hover:bg-base-300 transition">
                   <td class="px-6 py-4 text-sm text-base-content/70">{{ expense.date }}</td>
                   <td class="px-6 py-4 text-sm">{{ expense.category }}</td>
@@ -417,7 +446,7 @@
         </div>
 
         <div v-if="reportData" class="bg-base-200 rounded-lg p-6">
-          <h3 class="text-lg font-semibold mb-6">Report Summary</h3>
+          <h3 class="text-lg font-semibold mb-6">Report Summary ({{ reportStart }} to {{ reportEnd }})</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             <div class="border-l-2 border-primary pl-4">
               <div class="text-base-content/70 text-sm mb-1">Total Jobs</div>
@@ -459,10 +488,9 @@
               This application is built using modern web technologies:
             </p>
             <ul class="list-disc list-inside text-base-content/70 text-sm pl-4 mt-2 space-y-1">
-              <li><strong>Electron:</strong> For creating the cross-platform desktop application.</li>
-              <li><strong>Vue.js 3:</strong> For a reactive and modern user interface.</li>
-              <li><strong>Tailwind CSS & DaisyUI:</strong> For rapid, utility-first styling and pre-built components.</li>
-              <li><strong>SQLite:</strong> For robust, local database storage.</li>
+              <li><strong>Electron version:</strong> 37.9.0</li>
+              <li><strong>Vue version:</strong> 3</li>
+              <li><strong>Tailwind version:</strong> 3.0</li>
             </ul>
           </div>
 
@@ -472,17 +500,17 @@
             <h3 class="text-xl font-semibold mb-3">About the Developer</h3>
             <p class="text-base-content/90">
               <b>OpenProject</b> is a software development company with professional software developers dedicated to
-              creating high quality, user friendly, and efficient tools.
+              creating high quality,<br>user friendly, and efficient tools.
             </p>
             <p class="text-base-content/70 text-sm mt-2">
               For support, feature requests, or contributions, please refer to the project's
               documentation or contact the developer through the official channels.
-            </p>
+            </WELCOME>
           </div>
 
           <div>
-            <p class="text-xs text-base-content/50 text-center pt-4">
-              InkCyt Version 1.0.0 (Demo)
+            <p class="text-xs text-base-content/60 text-center pt-4">
+              InkCyt Version 1.0.0 (Beta)
             </p>
           </div>
 
@@ -506,7 +534,7 @@
                 <label class="block text-sm font-medium text-base-content/70 mb-2">Cost Per Page ($)</label>
                 <input 
                   v-model.number="costSettings.perPage" 
-                  type="number"  min="0"
+                  type="number"  min="0" step="0.01"
                   class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
               </div>
             </div>
@@ -519,24 +547,24 @@
             <h3 class="text-lg font-semibold mb-3">Additional Cost by Quality</h3>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label class="block text-sm font-medium text-base-content/70 mb-2">Draft ($)</label>
+                <label class="block text-sm font-medium text-base-content/7When-I-was-a-young-boy-my-father-took-me-into-the-city-to-see-a-marching-band70 mb-2">Draft ($)</label>
                 <input 
                   v-model.number="costSettings.quality.draft" 
-                  type="number"  min="0"
+                  type="number"  min="0" step="0.01"
                   class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
               </div>
               <div>
                 <label class="block text-sm font-medium text-base-content/70 mb-2">Normal ($)</label>
                 <input 
                   v-model.number="costSettings.quality.normal" 
-                  type="number" min="0"
+                  type="number" min="0" step="0.01"
                   class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
               </div>
               <div>
                 <label class="block text-sm font-medium text-base-content/70 mb-2">Best ($)</label>
                 <input 
                   v-model.number="costSettings.quality.best" 
-                  type="number"  min="0"
+                  type="number"  min="0" step="0.01"
                   class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
               </div>
             </div>
@@ -552,21 +580,21 @@
                 <label class="block text-sm font-medium text-base-content/70 mb-2">Plain ($)</label>
                 <input 
                   v-model.number="costSettings.paper.plain" 
-                  type="number"  min="0"
+                  type="number"  min="0" step="0.01"
                   class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
               </div>
               <div>
-                <label class="block text-sm font-medium text-base-content/70 mb-2">Glossy ($)</label>
+                <label class="block text-sm font-medium text-base-content/7WELCOME-to-the-black-parade-my-chemical-romance-is-the-best-band-in-the-world70 mb-2">Glossy ($)</label>
                 <input 
                   v-model.number="costSettings.paper.glossy" 
-                  type="number"  min="0"
+                  type="number"  min="0" step="0.01"
                   class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
               </div>
               <div>
                 <label class="block text-sm font-medium text-base-content/70 mb-2">Cardstock ($)</label>
                 <input 
                   v-model.number="costSettings.paper.cardstock" 
-                  type="number"  min="0"
+                  type="number"  min="0" step="0.01"
                   class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
               </div>
             </div>
@@ -582,14 +610,14 @@
                 <label class="block text-sm font-medium text-base-content/70 mb-2">Grayscale ($)</label>
                 <input 
                   v-model.number="costSettings.printType.grayscale" 
-                  type="number"  min="0"
+                  type="number"  min="0" step="0.01"
                   class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
               </div>
               <div>
                 <label class="block text-sm font-medium text-base-content/70 mb-2">Color ($)</label>
                 <input 
                   v-model.number="costSettings.printType.color" 
-                  type="number"  min="0"
+                  type="number"  min="0" step="0.01"
                   class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
               </div>
             </div>
@@ -619,31 +647,32 @@
     <div v-if="showJobModal" class="fixed inset-0 bg-base-100/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div class="bg-base-200 rounded-lg p-6 max-w-md w-full shadow-xl">
         <h3 class="text-xl font-bold mb-6">{{ editingJob ? 'Edit' : 'Add' }} Print Job</h3>
+        <form @submit.prevent="saveJob"> <!-- Use form submit prevention -->
         <div class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-base-content/70 mb-2">Client Name</label>
-            <input v-model="jobForm.clientName" type="text" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+            <input required v-model="jobForm.clientName" type="text" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
           </div>
           <div>
             <label class="block text-sm font-medium text-base-content/70 mb-2">Job Type</label>
-            <input v-model="jobForm.jobType" type="text" placeholder="e.g., Business Cards" 
+            <input required v-model="jobForm.jobType" type="text" placeholder="e.g., Business Cards" required
                    class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
           </div>
           <div>
             <label class="block text-sm font-medium text-base-content/70 mb-2">Quantity</label>
-            <input v-model="jobForm.quantity" type="number" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+            <input required v-model.number="jobForm.quantity" type="number" min="1" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
           </div>
           <div>
             <label class="block text-sm font-medium text-base-content/70 mb-2">Cost ($)</label>
-            <input v-model="jobForm.cost" type="number"  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+            <input required v-model.number="jobForm.cost" type="number" min="0" step="0.01" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
           </div>
           <div>
             <label class="block text-sm font-medium text-base-content/70 mb-2">Date</label>
-            <input v-model="jobForm.date" type="date" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+            <input required v-model="jobForm.date" type="date" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
           </div>
           <div>
             <label class="block text-sm font-medium text-base-content/70 mb-2">Status</label>
-            <select v-model="jobForm.status" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+            <select v-model="jobForm.status" required class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
               <option>Pending</option>
               <option>In Progress</option>
               <option>Completed</option>
@@ -652,61 +681,35 @@
           </div>
         </div>
         <div class="flex gap-3 mt-6">
-          <button @click="saveJob" 
+          <button type="submit"
                   class="btn btn-neutral flex-1">
             Save
           </button>
-          <button @click="showJobModal = false" 
+          <button type="button" @click="showJobModal = false" 
                   class="btn btn-ghost flex-1">
             Cancel
           </button>
         </div>
+        </form>
       </div>
     </div>
 
-    <!-- Sale Modal -->
-    <div v-if="showSaleModal" class="fixed inset-0 bg-base-100/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div class="bg-base-200 rounded-lg p-6 max-w-md w-full shadow-xl">
-        <h3 class="text-xl font-bold mb-6">Add Sale</h3>
-        <div class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-base-content/70 mb-2">Date</label>
-            <input v-model="saleForm.date" type="date" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-base-content/70 mb-2">Amount ($)</label>
-            <input v-model="saleForm.amount" type="number"  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-base-content/70 mb-2">Notes (Optional)</label>
-            <textarea v-model="saleForm.notes" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition" rows="3"></textarea>
-          </div>
-        </div>
-        <div class="flex gap-3 mt-6">
-          <button @click="saveSale" 
-                  class="btn btn-neutral flex-1">
-            Save
-          </button>
-          <button @click="showSaleModal = false" 
-                  class="btn btn-ghost flex-1">
-            Cancel
-          </button>
-        </div>
-      </div>
-    </div>
+    <!-- Sale Modal (REMOVED) -->
+    <!-- <div v-if="showSaleModal" ... > ... </div> -->
 
     <!-- Expense Modal -->
     <div v-if="showExpenseModal" class="fixed inset-0 bg-base-100/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div class="bg-base-200 rounded-lg p-6 max-w-md w-full shadow-xl">
         <h3 class="text-xl font-bold mb-6">Add Expense</h3>
+        <form @submit.prevent="saveExpense"> <!-- Use form submit prevention -->
         <div class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-base-content/70 mb-2">Date</label>
-            <input v-model="expenseForm.date" type="date" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+            <input v-model="expenseForm.date" type="date" required class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
           </div>
           <div>
             <label class="block text-sm font-medium text-base-content/70 mb-2">Category</label>
-            <select v-model="expenseForm.category" class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+            <select v-model="expenseForm.category" required class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
               <option>Materials</option>
               <option>Equipment</option>
               <option>Utilities</option>
@@ -717,7 +720,7 @@
           </div>
           <div>
             <label class="block text-sm font-medium text-base-content/70 mb-2">Amount ($)</label>
-            <input v-model="expenseForm.amount" type="number"  class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
+            <input v-model.number="expenseForm.amount" type="number" min="0.01" step="0.01" required class="w-full bg-base-100 border border-base-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-primary transition">
           </div>
           <div>
             <label class="block text-sm font-medium text-base-content/70 mb-2">Notes (Optional)</label>
@@ -725,15 +728,16 @@
           </div>
         </div>
         <div class="flex gap-3 mt-6">
-          <button @click="saveExpense" 
+          <button type="submit" 
                   class="btn btn-neutral flex-1">
             Save
           </button>
-          <button @click="showExpenseModal = false" 
+          <button type="button" @click="showExpenseModal = false" 
                   class="btn btn-ghost flex-1">
             Cancel
           </button>
         </div>
+        </form>
       </div>
     </div>
   </div>
