@@ -601,22 +601,26 @@ ipcMain.handle('jobs:delete', (event, id) => {
     const jobs = readData(DATA_FILES.jobs);
     const index = jobs.filter(j => j.id !== id);
     const sales = readData(DATA_FILES.sales);
-    const saleIndex = sales.findIndex(j => j.id === id);
+    const saleIndex = sales.findIndex(j => j.id === `sale-${id}`);
     //const writeJobsSuccess = writeData(DATA_FILES.jobs, filteredJobs);
 
     if (index !== -1) {
       //Deleting job record
       jobs.splice(index, 1);
+      console.log(`Deleting Job id: ${id}`)
       writeData(DATA_FILES.jobs, jobs)
+
+      //Deleting associated sale record
+      if(saleIndex !== -1){
+        //Deleting sale record
+        sales.splice(saleIndex, 1);
+        writeData(DATA_FILES.sales, sales);
+      }
       return true;
     }else{
       console.log("Write not successfull")
     }
-    if(saleIndex !== -1){
-      //Deleting sale record
-      sales.splice(index, 1);
-      writeData(DATA_FILES.sales, sales);
-    }
+    
   } catch(error){
     console.log(`FAILED TO DELETE SALE RECORD: ${error}`)
   }
