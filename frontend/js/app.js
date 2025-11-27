@@ -252,10 +252,10 @@ createApp({
 
     const saveSettings = async () => {
       try {
-        await window.api.settings.save({ ...costSettings });
-        settingsSaved.value = true;
-        setTimeout(() => (settingsSaved.value = false), 3000);
+        const settingsData = JSON.parse(JSON.stringify(costSettings))
+        await window.api.settings.save(settingsData);
         await loadData();
+        alert("Settings saved successfuly");
       } catch (error) {
         console.error("Error saving settings:", error);
         alert("Failed to save settings. Please try again.");
