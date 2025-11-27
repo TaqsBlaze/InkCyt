@@ -602,7 +602,6 @@ ipcMain.handle('jobs:delete', (event, id) => {
     const index = jobs.filter(j => j.id !== id);
     const sales = readData(DATA_FILES.sales);
     const saleIndex = sales.findIndex(j => j.id === `sale-${id}`);
-    //const writeJobsSuccess = writeData(DATA_FILES.jobs, filteredJobs);
 
     if (index !== -1) {
       //Deleting job record
